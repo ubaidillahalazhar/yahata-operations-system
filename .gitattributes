@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.jpeg binary
+*.png binary
+*.ico binary
+# Skrip shell dijalankan di Linux (Docker/Render) → wajib akhir baris LF, bukan CRLF Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
