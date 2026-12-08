@@ -1,10 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { History, KeyRound, LayoutGrid, LogOut, Menu, Users, X } from 'lucide-react';
+import { History, KeyRound, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Users, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import FlashMessages from '@/Components/FlashMessages';
 import { cn } from '@/Components/ui';
 import logoYahata from '@/assets/logo-yahata.jpeg';
 import { moduleIcon } from '@/lib/moduleIcons';
+
+const SIDEBAR_STORAGE_KEY = 'yos:sidebar-hidden';
 
 const ADMIN_SECTION = {
     title: 'Admin YOS',
@@ -50,6 +52,13 @@ export default function AppLayout({ title, titleIcon, subtitle, actions, fullBle
     const { url, props } = usePage();
     const path = url.split('?')[0];
     const [navOpen, setNavOpen] = useState(false);
+    const [sidebarHidden, setSidebarHidden] = useState(() => {
+        try {
+            return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+        } catch {
+            return false;
+        }
+    });
 
     const company = props.app?.company ?? 'PT. Yahata Fastener Indonesia';
     const authUser = props.auth?.user ?? null;
@@ -57,6 +66,19 @@ export default function AppLayout({ title, titleIcon, subtitle, actions, fullBle
     const sections = [portalSection(props.nav_modules), ...(isAdmin ? [ADMIN_SECTION] : [])].filter(
         (section) => section.items.length > 0,
     );
+
+    const toggleSidebar = () => {
+        setSidebarHidden((prev) => {
+            const next = !prev;
+            try {
+                window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+            } catch {
+                // Abaikan jika localStorage tidak tersedia
+            }
+
+            return next;
+        });
+    };
 
     useEffect(() => setNavOpen(false), [url]);
 
@@ -87,8 +109,9 @@ export default function AppLayout({ title, titleIcon, subtitle, actions, fullBle
 
             <aside
                 className={cn(
-                    'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-slate-900 text-slate-300 transition-transform duration-200 lg:translate-x-0',
+                    'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-slate-900 text-slate-300 transition-transform duration-200',
                     navOpen ? 'translate-x-0' : '-translate-x-full',
+                    sidebarHidden ? 'lg:-translate-x-full' : 'lg:translate-x-0',
                 )}
             >
                 <div className="flex h-16 items-center justify-between border-b border-slate-800 px-4">
@@ -176,7 +199,13 @@ export default function AppLayout({ title, titleIcon, subtitle, actions, fullBle
                 </div>
             </aside>
 
-            <div className={cn('lg:pl-64', fullBleed && 'flex h-[calc(100dvh-3.5rem)] flex-col lg:h-dvh')}>
+            <div
+                className={cn(
+                    'transition-[padding] duration-200',
+                    !sidebarHidden && 'lg:pl-64',
+                    fullBleed && 'flex h-[calc(100dvh-3.5rem)] flex-col lg:h-dvh',
+                )}
+            >
                 <header className="shrink-0 border-b border-slate-200 bg-white">
                     <div
                         className={cn(
@@ -184,12 +213,28 @@ export default function AppLayout({ title, titleIcon, subtitle, actions, fullBle
                             fullBleed ? 'py-2.5' : 'py-4',
                         )}
                     >
-                        <div className="min-w-0">
-                            <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-slate-900">
-                                {titleIcon}
-                                <span className="truncate">{title}</span>
-                            </h1>
-                            {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+                        <div className="flex min-w-0 items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={toggleSidebar}
+                                title={sidebarHidden ? 'Tampilkan sidebar' : 'Sembunyikan sidebar'}
+                                aria-label={sidebarHidden ? 'Tampilkan sidebar' : 'Sembunyikan sidebar'}
+                                aria-pressed={sidebarHidden}
+                                className="hidden size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900 lg:inline-flex"
+                            >
+                                {sidebarHidden ? (
+                                    <PanelLeftOpen className="size-4" />
+                                ) : (
+                                    <PanelLeftClose className="size-4" />
+                                )}
+                            </button>
+                            <div className="min-w-0">
+                                <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-slate-900">
+                                    {titleIcon}
+                                    <span className="truncate">{title}</span>
+                                </h1>
+                                {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+                            </div>
                         </div>
                         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
                     </div>
