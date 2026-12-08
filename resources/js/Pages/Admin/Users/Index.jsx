@@ -8,6 +8,7 @@ import AppLayout from '@/Layouts/AppLayout';
 
 const EMPTY_FORM = {
     nik: '',
+    username: '',
     name: '',
     department: '',
     email: '',
@@ -44,6 +45,7 @@ export default function Index({ users, modules = [], filters = {}, currentUserId
         form.setData({
             ...EMPTY_FORM,
             nik: user.nik,
+            username: user.username ?? '',
             name: user.name,
             department: user.department ?? '',
             email: user.email ?? '',
@@ -97,7 +99,7 @@ export default function Index({ users, modules = [], filters = {}, currentUserId
     return (
         <AppLayout
             title="Pengguna & Akses"
-            subtitle="Akun login YOS (NIK + password) dan modul yang boleh dibuka tiap karyawan"
+            subtitle="Akun login YOS (NIK/username + password) dan modul yang boleh dibuka tiap karyawan"
             actions={
                 <Button onClick={openCreate} size="sm">
                     <UserPlus className="size-4" /> Tambah Akun
@@ -120,7 +122,7 @@ export default function Index({ users, modules = [], filters = {}, currentUserId
                         <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Cari NIK, nama, atau departemen"
+                            placeholder="Cari NIK, username, nama, atau departemen"
                             className="pl-9"
                         />
                     </div>
@@ -159,7 +161,10 @@ export default function Index({ users, modules = [], filters = {}, currentUserId
                                                     </span>
                                                 )}
                                             </div>
-                                            <p className="font-mono text-xs text-slate-500">NIK {user.nik}</p>
+                                            <p className="font-mono text-xs text-slate-500">
+                                                NIK {user.nik}
+                                                {user.username && <> · @{user.username}</>}
+                                            </p>
                                             {user.department && (
                                                 <p className="text-xs text-slate-500">{user.department}</p>
                                             )}
@@ -256,6 +261,23 @@ export default function Index({ users, modules = [], filters = {}, currentUserId
                                 invalid={Boolean(form.errors.nik)}
                                 className="font-mono"
                                 placeholder="mis. 90011"
+                            />
+                        </Field>
+                        <Field
+                            label="Username"
+                            required={!editing}
+                            error={form.errors.username}
+                            hint="Untuk login selain NIK. Diawali huruf, mis. budi.santoso"
+                        >
+                            <Input
+                                value={form.data.username}
+                                onChange={(e) => form.setData('username', e.target.value.toLowerCase())}
+                                invalid={Boolean(form.errors.username)}
+                                className="font-mono"
+                                placeholder="mis. budi.santoso"
+                                autoCapitalize="none"
+                                autoCorrect="off"
+                                spellCheck={false}
                             />
                         </Field>
                         <Field label="Nama lengkap" required error={form.errors.name}>

@@ -15,7 +15,7 @@ export default function Login() {
     const [showPassword, setShowPassword] = useState(false);
 
     const { data, setData, post, processing, errors } = useForm({
-        nik: '',
+        login: '',
         password: '',
         remember: false,
     });
@@ -58,12 +58,12 @@ export default function Login() {
 
                 <Card className="p-6 sm:p-7">
                     <form onSubmit={submit} className="space-y-4">
-                        <Field label="NIK" required error={errors.nik}>
+                        <Field label="NIK / Username" required error={errors.login}>
                             <Input
-                                value={data.nik}
-                                onChange={(e) => setData('nik', e.target.value)}
-                                invalid={Boolean(errors.nik)}
-                                placeholder="Nomor Induk Karyawan"
+                                value={data.login}
+                                onChange={(e) => setData('login', e.target.value)}
+                                invalid={Boolean(errors.login)}
+                                placeholder="NIK atau username"
                                 autoComplete="username"
                                 autoCapitalize="none"
                                 autoCorrect="off"

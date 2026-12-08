@@ -31,6 +31,7 @@ class UserController extends Controller
                 $like = '%'.mb_strtolower($search).'%';
                 $query->where(fn ($w) => $w
                     ->whereRaw('LOWER(nik) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(username) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(name) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(department) LIKE ?', [$like]));
             })
@@ -41,6 +42,7 @@ class UserController extends Controller
             ->through(fn (User $user): array => [
                 'id' => $user->id,
                 'nik' => $user->nik,
+                'username' => $user->username,
                 'name' => $user->name,
                 'email' => $user->email,
                 'department' => $user->department,
@@ -67,6 +69,7 @@ class UserController extends Controller
         $validated = $request->validate([
             ...$this->profileRules(),
             'nik' => User::nikRules(),
+            'username' => User::usernameRules(),
             'password' => User::passwordRules(),
         ], $this->messages());
 
@@ -74,6 +77,7 @@ class UserController extends Controller
             $user = User::query()->create([
                 ...$this->profileData($validated),
                 'nik' => $validated['nik'],
+                'username' => $validated['username'],
                 'status' => UserStatus::Active,
                 'password' => $validated['password'],
                 // Password dibuat admin → karyawan wajib menggantinya saat login pertama.
@@ -93,6 +97,8 @@ class UserController extends Controller
         $validated = $request->validate([
             ...$this->profileRules($user->id),
             'nik' => User::nikRules($user->id),
+            // Opsional saat ubah agar akun lama (sebelum ada username) tetap bisa disunting.
+            'username' => User::usernameRules(required: false, ignoreId: $user->id),
         ], $this->messages());
 
         if ($user->isAdmin() && $validated['role'] !== User::ROLE_ADMIN && $this->isLastActiveAdmin($user)) {
@@ -100,7 +106,11 @@ class UserController extends Controller
         }
 
         DB::transaction(function () use ($user, $validated): void {
-            $user->update([...$this->profileData($validated), 'nik' => $validated['nik']]);
+            $user->update([
+                ...$this->profileData($validated),
+                'nik' => $validated['nik'],
+                'username' => $validated['username'] ?? null,
+            ]);
             $user->modules()->sync($this->moduleIds($validated));
         });
 
@@ -165,6 +175,7 @@ class UserController extends Controller
     {
         $request->merge([
             'nik' => User::normalizeNik($request->input('nik')),
+            'username' => User::normalizeUsername($request->input('username')),
             'email' => filled($request->input('email')) ? mb_strtolower(trim((string) $request->input('email'))) : null,
             'department' => filled($request->input('department')) ? trim((string) $request->input('department')) : null,
         ]);

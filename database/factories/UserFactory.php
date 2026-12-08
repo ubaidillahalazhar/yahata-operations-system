@@ -17,6 +17,7 @@ class UserFactory extends Factory
     {
         return [
             'nik' => (string) fake()->unique()->numberBetween(100000, 999999),
+            'username' => 'user'.fake()->unique()->numberBetween(1000, 999999),
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'department' => 'Production',

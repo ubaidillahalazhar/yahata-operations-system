@@ -29,6 +29,7 @@ class AdminTest extends TestCase
 
         $this->post('/admin/users', [
             'nik' => '90011',
+            'username' => 'Budi.Santoso',
             'name' => 'Budi',
             'department' => 'Production',
             'role' => 'user',
@@ -38,6 +39,7 @@ class AdminTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $user = User::query()->firstWhere('nik', '90011');
+        $this->assertSame('budi.santoso', $user->username);
         $this->assertTrue($user->must_change_password);
         $this->assertTrue($user->canOpen($module));
         $this->assertTrue(Hash::check('sementara1', $user->password));
@@ -49,9 +51,21 @@ class AdminTest extends TestCase
         $this->actingAs($this->admin());
 
         $this->post('/admin/users', [
-            'nik' => '90011', 'name' => 'Ganda', 'role' => 'user',
+            'nik' => '90011', 'username' => 'ganda', 'name' => 'Ganda', 'role' => 'user',
             'password' => 'sementara1', 'password_confirmation' => 'sementara1',
         ])->assertSessionHasErrors('nik');
+    }
+
+    public function test_username_wajib_unik_valid_dan_tidak_bentrok_dengan_nik(): void
+    {
+        $this->employee();
+        $this->actingAs($this->admin());
+        $base = ['nik' => '90022', 'name' => 'Ganda', 'role' => 'user', 'password' => 'sementara1', 'password_confirmation' => 'sementara1'];
+
+        $this->post('/admin/users', [...$base, 'username' => ''])->assertSessionHasErrors('username');
+        $this->post('/admin/users', [...$base, 'username' => 'BUDI'])->assertSessionHasErrors('username');
+        $this->post('/admin/users', [...$base, 'username' => '12345'])->assertSessionHasErrors('username');
+        $this->post('/admin/users', [...$base, 'nik' => 'budi', 'username' => 'ganda'])->assertSessionHasErrors('nik');
     }
 
     public function test_admin_terakhir_tidak_bisa_diturunkan_atau_dihapus(): void

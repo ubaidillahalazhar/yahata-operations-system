@@ -30,44 +30,45 @@ class AuthController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'nik' => ['required', 'string', 'max:30'],
+            'login' => ['required', 'string', 'max:50'],
             'password' => ['required', 'string'],
         ], [
-            'nik.required' => 'NIK wajib diisi.',
+            'login.required' => 'NIK / username wajib diisi.',
+            'login.max' => 'NIK / username maksimal 50 karakter.',
             'password.required' => 'Password wajib diisi.',
         ]);
 
-        $nik = trim($validated['nik']);
-        $throttleKey = 'login:'.Str::transliterate(mb_strtolower($nik)).'|'.$request->ip();
+        $login = trim($validated['login']);
+        $throttleKey = 'login:'.Str::transliterate(mb_strtolower($login)).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_ATTEMPTS)) {
             $minutes = (int) ceil(RateLimiter::availableIn($throttleKey) / 60);
 
             throw ValidationException::withMessages([
-                'nik' => sprintf('Terlalu banyak percobaan gagal. Coba lagi dalam %d menit.', max(1, $minutes)),
+                'login' => sprintf('Terlalu banyak percobaan gagal. Coba lagi dalam %d menit.', max(1, $minutes)),
             ]);
         }
 
-        $user = User::query()->where('nik', $nik)->first();
+        $user = User::findForLogin($login);
 
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
             RateLimiter::hit($throttleKey, self::LOCKOUT_SECONDS);
-            AccessLog::record(AccessEvent::LoginFailed, $request, $user, nik: $nik);
+            AccessLog::record(AccessEvent::LoginFailed, $request, $user, nik: $user?->nik ?? mb_substr($login, 0, 30));
 
             return back()
-                ->withErrors(['nik' => 'NIK atau password tidak sesuai.'])
-                ->onlyInput('nik');
+                ->withErrors(['login' => 'NIK/username atau password tidak sesuai.'])
+                ->onlyInput('login');
         }
 
         RateLimiter::clear($throttleKey);
 
-        // Status dicek setelah password benar → tidak membocorkan NIK mana yang terdaftar.
+        // Status dicek setelah password benar → tidak membocorkan NIK/username mana yang terdaftar.
         if (! $user->isActive()) {
             AccessLog::record(AccessEvent::LoginFailed, $request, $user, note: 'Akun nonaktif');
 
             return back()
-                ->withErrors(['nik' => 'Akun Anda dinonaktifkan admin. Silakan hubungi admin YOS.'])
-                ->onlyInput('nik');
+                ->withErrors(['login' => 'Akun Anda dinonaktifkan admin. Silakan hubungi admin YOS.'])
+                ->onlyInput('login');
         }
 
         Auth::login($user, $request->boolean('remember'));

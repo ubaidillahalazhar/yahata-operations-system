@@ -15,6 +15,7 @@ class AdminUserSeeder extends Seeder
     public function run(): void
     {
         User::query()->firstOrCreate(['nik' => '000001'], [
+            'username' => 'admin',
             'name' => 'Admin YOS',
             'email' => 'admin.yos@yahata.co.id',
             'department' => 'Production',

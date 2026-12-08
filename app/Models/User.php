@@ -12,13 +12,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 /**
- * Akun karyawan YOS. Login: NIK + password.
+ * Akun karyawan YOS. Login: NIK atau username + password.
  *
  * YOS menentukan BOLEH masuk ke modul mana (module_user). Modul sendiri tetap menentukan
  * JADI APA (role) lewat akun lokalnya yang NIK-nya sama.
  *
  * @property int $id
  * @property string $nik
+ * @property string|null $username
  * @property string $name
  * @property string|null $email
  * @property string|null $department
@@ -38,6 +39,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'nik',
+        'username',
         'name',
         'email',
         'department',
@@ -109,7 +111,33 @@ class User extends Authenticatable
         return [
             'required', 'string', 'max:30', 'regex:/^[0-9A-Za-z.\-]+$/',
             Rule::unique('users', 'nik')->ignore($ignoreId),
+            // NIK tidak boleh sama dengan username akun lain → login tidak ambigu.
+            Rule::unique('users', 'username')->ignore($ignoreId),
         ];
+    }
+
+    /**
+     * Username: diawali huruf, lalu huruf kecil/angka/titik/garis bawah/strip, 3–50 karakter.
+     * Wajib diawali huruf agar tidak tertukar dengan NIK (umumnya angka).
+     *
+     * @return array<int, mixed>
+     */
+    public static function usernameRules(bool $required = true, ?int $ignoreId = null): array
+    {
+        return [
+            $required ? 'required' : 'nullable', 'string', 'min:3', 'max:50', 'regex:/^[a-z][a-z0-9._\-]*$/',
+            Rule::unique('users', 'username')->ignore($ignoreId),
+            Rule::unique('users', 'nik')->ignore($ignoreId),
+        ];
+    }
+
+    /**
+     * Cari akun dari isian login: NIK (persis) lebih dulu, lalu username (tanpa beda huruf besar/kecil).
+     */
+    public static function findForLogin(string $login): ?self
+    {
+        return self::query()->where('nik', $login)->first()
+            ?? self::query()->where('username', mb_strtolower($login))->first();
     }
 
     /** @return array<int, string> */
@@ -126,6 +154,11 @@ class User extends Authenticatable
             'nik.max' => 'NIK maksimal 30 karakter.',
             'nik.regex' => 'NIK hanya boleh berisi angka/huruf (boleh titik atau strip).',
             'nik.unique' => 'NIK ini sudah terdaftar pada akun lain.',
+            'username.required' => 'Username wajib diisi.',
+            'username.min' => 'Username minimal 3 karakter.',
+            'username.max' => 'Username maksimal 50 karakter.',
+            'username.regex' => 'Username harus diawali huruf, hanya huruf kecil/angka/titik/garis bawah/strip.',
+            'username.unique' => 'Username ini sudah dipakai akun lain.',
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
@@ -135,6 +168,13 @@ class User extends Authenticatable
     public static function normalizeNik(?string $value): ?string
     {
         $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+
+    public static function normalizeUsername(?string $value): ?string
+    {
+        $value = mb_strtolower(trim((string) $value));
 
         return $value === '' ? null : $value;
     }
