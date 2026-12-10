@@ -1,14 +1,24 @@
 import { usePage } from '@inertiajs/react';
-import { AlertTriangle, ExternalLink, KeyRound, LayoutGrid, LoaderCircle, PlugZap, RotateCw } from 'lucide-react';
-import { useState } from 'react';
+import {
+    AlertTriangle,
+    ExternalLink,
+    KeyRound,
+    LayoutGrid,
+    LoaderCircle,
+    Maximize2,
+    Minimize2,
+    PlugZap,
+    RotateCw,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Card, cn } from '@/Components/ui';
 import AppLayout from '@/Layouts/AppLayout';
 import { moduleColor, moduleIcon } from '@/lib/moduleIcons';
 
 /**
- * Halaman modul di dalam YOS.
- * - SSO siap   → dashboard ASLI modul di iframe (/open/{KODE}?embed=1 → login otomatis).
- * - Belum siap → kartu status: apa yang masih harus diisi admin.
+- Halaman modul di dalam YOS.
+- - SSO siap   → dashboard ASLI modul di iframe (/open/{KODE}?embed=1 → login otomatis).
+- - Belum siap → kartu status: apa yang masih harus diisi admin.
  */
 export default function ModuleShow({ module, frame_url, dashboard }) {
     if (!frame_url) {
@@ -26,6 +36,9 @@ function ModuleFrame({ module, frameUrl }) {
     // Ganti key → iframe dimuat ulang dengan tiket SSO baru.
     const [frameKey, setFrameKey] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const frameContainerRef = useRef(null);
+
     const Icon = moduleIcon(module.icon);
     const color = moduleColor(module.color);
 
@@ -33,6 +46,42 @@ function ModuleFrame({ module, frameUrl }) {
         setLoading(true);
         setFrameKey((key) => key + 1);
     };
+
+    const toggleFullscreen = async () => {
+        const container = frameContainerRef.current;
+        if (!container) return;
+
+        try {
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (container.requestFullscreen) {
+                    await container.requestFullscreen();
+                } else if (container.webkitRequestFullscreen) {
+                    await container.webkitRequestFullscreen();
+                }
+            } else if (document.exitFullscreen) {
+                await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+                await document.webkitExitFullscreen();
+            }
+        } catch {
+            // Abaikan jika browser memblokir requestFullscreen
+        }
+    };
+
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            const activeElement = document.fullscreenElement || document.webkitFullscreenElement;
+            setIsFullscreen(Boolean(activeElement && activeElement === frameContainerRef.current));
+        };
+
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+
+        return () => {
+            document.removeEventListener('fullscreenchange', handleFullscreenChange);
+            document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+        };
+    }, []);
 
     return (
         <AppLayout
@@ -49,6 +98,26 @@ function ModuleFrame({ module, frameUrl }) {
                         <RotateCw className="size-4" /> Muat ulang
                     </Button>
                     <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={toggleFullscreen}
+                        title={
+                            isFullscreen
+                                ? 'Keluar dari mode layar penuh (Esc)'
+                                : 'Tampilkan layar penuh (cocok untuk TV / monitor andon produksi)'
+                        }
+                    >
+                        {isFullscreen ? (
+                            <>
+                                <Minimize2 className="size-4" /> Keluar penuh
+                            </>
+                        ) : (
+                            <>
+                                <Maximize2 className="size-4" /> Layar penuh
+                            </>
+                        )}
+                    </Button>
+                    <Button
                         as="a"
                         href={module.open_url}
                         target="_blank"
@@ -62,21 +131,35 @@ function ModuleFrame({ module, frameUrl }) {
                 </>
             }
         >
-            {loading && (
-                <div className="absolute inset-0 flex items-center justify-center bg-slate-100">
-                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-500">
-                        <LoaderCircle className="size-5 animate-spin" /> Membuka {module.name}…
-                    </p>
-                </div>
-            )}
-            <iframe
-                key={frameKey}
-                src={frameUrl}
-                title={module.name}
-                onLoad={() => setLoading(false)}
-                className="size-full border-0 bg-white"
-                allow="clipboard-write; fullscreen"
-            />
+            <div ref={frameContainerRef} className="group relative size-full bg-white">
+                {loading && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-100">
+                        <p className="flex items-center gap-2 text-sm font-semibold text-slate-500">
+                            <LoaderCircle className="size-5 animate-spin" /> Membuka {module.name}…
+                        </p>
+                    </div>
+                )}
+
+                {isFullscreen && (
+                    <button
+                        type="button"
+                        onClick={toggleFullscreen}
+                        title="Keluar dari mode layar penuh (Esc)"
+                        className="fixed top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg backdrop-blur-xs transition-opacity group-hover:opacity-100 hover:bg-slate-900 focus:opacity-100"
+                    >
+                        <Minimize2 className="size-3.5" /> Keluar Layar Penuh
+                    </button>
+                )}
+
+                <iframe
+                    key={frameKey}
+                    src={frameUrl}
+                    title={module.name}
+                    onLoad={() => setLoading(false)}
+                    className="size-full border-0 bg-white"
+                    allow="clipboard-write; fullscreen"
+                />
+            </div>
         </AppLayout>
     );
 }

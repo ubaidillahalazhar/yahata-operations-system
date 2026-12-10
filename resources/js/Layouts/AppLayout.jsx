@@ -63,9 +63,12 @@ export default function AppLayout({ title, titleIcon, subtitle, actions, fullBle
     const company = props.app?.company ?? 'PT. Yahata Fastener Indonesia';
     const authUser = props.auth?.user ?? null;
     const isAdmin = Boolean(authUser?.is_admin);
-    const sections = [portalSection(props.nav_modules), ...(isAdmin ? [ADMIN_SECTION] : [])].filter(
+    const navModules = props.nav_modules ?? [];
+    const sections = [portalSection(navModules), ...(isAdmin ? [ADMIN_SECTION] : [])].filter(
         (section) => section.items.length > 0,
     );
+
+    const showQuickSwitcher = sidebarHidden && navModules.length > 1;
 
     const toggleSidebar = () => {
         setSidebarHidden((prev) => {
@@ -236,7 +239,13 @@ export default function AppLayout({ title, titleIcon, subtitle, actions, fullBle
                                 {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
                             </div>
                         </div>
-                        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+
+                        <div className="flex min-w-0 items-center gap-3">
+                            {showQuickSwitcher && (
+                                <QuickModuleSwitcher modules={navModules} currentPath={path} />
+                            )}
+                            {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+                        </div>
                     </div>
                 </header>
 
@@ -253,6 +262,40 @@ export default function AppLayout({ title, titleIcon, subtitle, actions, fullBle
                 )}
             </div>
         </div>
+    );
+}
+
+/** Pill switcher ringkas untuk pindah modul dalam 1 klik saat sidebar disembunyikan. */
+function QuickModuleSwitcher({ modules, currentPath }) {
+    return (
+        <nav
+            aria-label="Pindah modul cepat"
+            className="hidden max-w-xl items-center gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/80 p-1 lg:flex"
+        >
+            {modules.map((module) => {
+                const Icon = moduleIcon(module.icon);
+                const href = `/m/${module.code}`;
+                const active = currentPath === href;
+
+                return (
+                    <Link
+                        key={module.code}
+                        href={href}
+                        title={module.ready ? module.name : `${module.name} (Belum aktif)`}
+                        className={cn(
+                            'inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all',
+                            active
+                                ? 'bg-blue-600 text-white shadow-2xs'
+                                : 'text-slate-600 hover:bg-white hover:text-slate-900',
+                            !module.ready && !active && 'opacity-65',
+                        )}
+                    >
+                        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                        <span className="max-w-36 truncate">{module.name}</span>
+                    </Link>
+                );
+            })}
+        </nav>
     );
 }
 
